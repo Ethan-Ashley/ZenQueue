@@ -175,6 +175,7 @@ Click the gear icon in the sidebar header to configure defaults (saved to `<ZQ_D
 - **Max concurrent tasks** (default `3`) — maximum active tasks across all projects
 - **Max tasks per repo** (default `1`) — keep at `1` unless your agents isolate work in separate git worktrees
 - **Use bundled workflow skills** (default `on`) — instructs Scope and task sessions to read and follow ZenQueue's bundled skills in `skills/`
+- **Prevent system sleep** (default `Off`) — choose **Off**, **While tasks are working**, or **Whenever ZenQueue is running** to prevent idle system sleep automatically (`caffeinate -i -w <pid>` on macOS, `systemd-inhibit` on Linux) while letting the display dim
 
 ### Bundled Workflow Skills
 

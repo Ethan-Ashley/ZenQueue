@@ -4,6 +4,7 @@ import { fileURLToPath } from "node:url";
 import os from "node:os";
 import path from "node:path";
 import { loadAgents } from "./agents.ts";
+import { Caffeinate, shouldPreventSleep } from "./caffeinate.ts";
 import { Dispatcher } from "./dispatcher.ts";
 import { createApp } from "./http.ts";
 import { Sessions } from "./sessions.ts";
@@ -46,12 +47,28 @@ const dispatcher = new Dispatcher({
     ? JSON.parse(readFileSync(settingsFile, "utf8"))
     : {},
 });
-const server = createApp({ store, sessions, dispatcher, tmux, token, webDir });
+const caffeinate = new Caffeinate();
+const syncSleep = () =>
+  caffeinate.sync(
+    shouldPreventSleep(store.getSettings().preventSleep, store.listTasks()),
+  );
+const server = createApp({
+  store,
+  sessions,
+  dispatcher,
+  tmux,
+  token,
+  webDir,
+  onSettingsChange: syncSleep,
+});
 
 sessions.readSavedReports();
 dispatcher.restored(await sessions.restore());
 const pass = () =>
-  dispatcher.tick().catch((error) => console.error("dispatcher:", error));
+  dispatcher
+    .tick()
+    .then(syncSleep)
+    .catch((error) => console.error("dispatcher:", error));
 await pass();
 setInterval(pass, 2000).unref();
 
@@ -64,6 +81,7 @@ server.listen(port, "127.0.0.1", () => {
 
 for (const signal of ["SIGINT", "SIGTERM"] as const) {
   process.on(signal, () => {
+    caffeinate.stop();
     server.close();
     server.closeAllConnections();
     store.close();

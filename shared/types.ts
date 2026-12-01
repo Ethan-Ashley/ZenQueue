@@ -49,12 +49,15 @@ export interface Agent {
   name: string;
 }
 
+export type PreventSleepMode = "off" | "working" | "always";
+
 export interface AppSettings {
   defaultAgent: string;
   defaultFolder: string;
   maxConcurrentTasks: number;
   maxTasksPerRepo: number;
   useBundledSkills: boolean;
+  preventSleep: PreventSleepMode;
 }
 
 export interface FolderListing {

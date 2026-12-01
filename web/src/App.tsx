@@ -3,6 +3,7 @@ import type {
   Agent,
   AppSettings,
   Goal,
+  PreventSleepMode,
   Project,
   Session,
   SessionStatus,
@@ -79,6 +80,7 @@ export function App() {
     maxConcurrentTasks: 3,
     maxTasksPerRepo: 1,
     useBundledSkills: true,
+    preventSleep: "off",
   });
   const [showSettings, setShowSettings] = useState(false);
   const [theme, setTheme] = useState<Theme>(loadTheme);
@@ -667,6 +669,9 @@ function SettingsPanel({
   const [useBundledSkills, setUseBundledSkills] = useState(
     settings.useBundledSkills,
   );
+  const [preventSleep, setPreventSleep] = useState<PreventSleepMode>(
+    settings.preventSleep,
+  );
 
   useEffect(() => {
     setDefaultAgent(settings.defaultAgent);
@@ -674,12 +679,14 @@ function SettingsPanel({
     setMaxConcurrentTasks(settings.maxConcurrentTasks);
     setMaxTasksPerRepo(settings.maxTasksPerRepo);
     setUseBundledSkills(settings.useBundledSkills);
+    setPreventSleep(settings.preventSleep);
   }, [
     settings.defaultAgent,
     settings.defaultFolder,
     settings.maxConcurrentTasks,
     settings.maxTasksPerRepo,
     settings.useBundledSkills,
+    settings.preventSleep,
   ]);
 
   const submit = (event: FormEvent) => {
@@ -690,6 +697,7 @@ function SettingsPanel({
       maxConcurrentTasks: Math.max(1, Math.floor(maxConcurrentTasks) || 1),
       maxTasksPerRepo: Math.max(1, Math.floor(maxTasksPerRepo) || 1),
       useBundledSkills,
+      preventSleep,
     });
   };
 
@@ -767,6 +775,23 @@ function SettingsPanel({
           Instructs Scope and task sessions to load ZenQueue&apos;s bundled
           skills (requirements-interviewer, researcher, architect,
           design-review-council, and test-pruner).
+        </p>
+        <label>
+          Prevent system sleep
+          <select
+            value={preventSleep}
+            onChange={(e) =>
+              setPreventSleep(e.target.value as PreventSleepMode)
+            }
+          >
+            <option value="off">Off</option>
+            <option value="working">While tasks are working</option>
+            <option value="always">Whenever ZenQueue is running</option>
+          </select>
+        </label>
+        <p className="muted settings-hint">
+          Uses caffeinate -i on macOS and systemd-inhibit on Linux to prevent
+          idle system sleep while letting the display dim.
         </p>
         <div className="row">
           <button type="submit">Save</button>

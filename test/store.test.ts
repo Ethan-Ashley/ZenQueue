@@ -101,12 +101,14 @@ test("app settings survive a restart", () => {
   assert.equal(first.getSettings().maxConcurrentTasks, 3);
   assert.equal(first.getSettings().maxTasksPerRepo, 1);
   assert.equal(first.getSettings().useBundledSkills, true);
+  assert.equal(first.getSettings().preventSleep, "off");
   first.setSettings({
     defaultAgent: "codex",
     defaultFolder: dir,
     maxConcurrentTasks: 5,
     maxTasksPerRepo: 2,
     useBundledSkills: false,
+    preventSleep: "working",
   });
   first.close();
 
@@ -117,6 +119,7 @@ test("app settings survive a restart", () => {
     maxConcurrentTasks: 5,
     maxTasksPerRepo: 2,
     useBundledSkills: false,
+    preventSleep: "working",
   });
   second.close();
 });
