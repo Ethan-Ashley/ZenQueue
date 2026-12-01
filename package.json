@@ -1,0 +1,32 @@
+{
+  "name": "zenqueue",
+  "version": "0.0.1",
+  "scripts": {
+    "test": "node --test 'test/*.test.ts'",
+    "server": "node server/main.ts",
+    "hooks": "node server/hooks.ts",
+    "web": "vite --config web/vite.config.ts",
+    "dev": "node --watch server/main.ts & vite --config web/vite.config.ts",
+    "build": "vite build --config web/vite.config.ts",
+    "typecheck": "tsc --noEmit",
+    "lines": "git ls-files --others --cached --exclude-standard server web shared bin | grep -E '(\\.(ts|tsx|html|css)|zq-report|zq-task)$' | xargs wc -l | tail -1"
+  },
+  "type": "module",
+  "private": "true",
+  "dependencies": {
+    "@xterm/addon-fit": "^0.11.0",
+    "@xterm/xterm": "^6.0.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "ws": "^8.23.0"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.6",
+    "@types/react": "^19.3.0",
+    "@types/react-dom": "^19.3.0",
+    "@types/ws": "^8.18.2",
+    "@vitejs/plugin-react": "^6.3.0",
+    "typescript": "^7.0.2",
+    "vite": "^8.3.8"
+  }
+}

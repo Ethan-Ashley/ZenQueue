@@ -1,0 +1,42 @@
+#!/bin/sh
+# The report command: the only channel from a session to ZenQueue.
+#   "$ZQ_REPORT" <event> [text]   text is a short note, for example a question or an exit code
+#   "$ZQ_REPORT" <event> -        the text comes from stdin; agent hooks use this form
+# With ZQ_AGENT set to an agent settings key, a "started" report also says which agent runs.
+# The session's environment names the session, its report secret, and the data folder.
+# If the server does not answer, the report is saved, and the server reads it when it starts.
+event=$1
+if [ "$2" = "-" ]; then body=$(cat); else body=$2; fi
+[ -n "$event" ] && [ -n "$ZQ_SESSION" ] && [ -n "$ZQ_DATA_DIR" ] || exit 0
+# Hooks in the agent's own settings file can run in a process that is not this session's
+# agent. Then the report says nothing true about this session, and it is dropped:
+# - in a nested agent, one that the session's agent started;
+# - in a background process that several windows of the agent share (Codex has one). It has no
+#   terminal, and its environment is from the session that started it.
+# ZQ_AGENT_PROGRAM is the agent's program name.
+if [ -n "$ZQ_AGENT_PROGRAM" ]; then
+  pid=$$
+  agents=0
+  while [ "${pid:-0}" -gt 1 ]; do
+    case "$(ps -o comm= -p "$pid")" in
+    "$ZQ_AGENT_PROGRAM" | */"$ZQ_AGENT_PROGRAM")
+      agents=$((agents + 1))
+      case "$(ps -o tty= -p "$pid" | tr -d ' ')" in "" | "?" | "??") exit 0 ;; esac
+      ;;
+    esac
+    pid=$(ps -o ppid= -p "$pid" | tr -d ' ')
+  done
+  [ "$agents" -eq 1 ] || exit 0
+fi
+port=$(cat "$ZQ_DATA_DIR/port" 2>/dev/null)
+if [ -n "$port" ] && printf '%s' "$body" | curl -sf -m 2 -o /dev/null \
+    -H "authorization: Bearer $ZQ_REPORT_SECRET" -H 'content-type: text/plain' \
+    --data-binary @- "http://127.0.0.1:$port/api/report?session=$ZQ_SESSION&event=$event&agent=$ZQ_AGENT"; then
+  exit 0
+fi
+mkdir -p "$ZQ_DATA_DIR/reports"
+umask 077
+printf '%s %s %s %s\n%s' "$ZQ_SESSION" "$event" "$ZQ_REPORT_SECRET" "$ZQ_AGENT" "$body" \
+  > "$ZQ_DATA_DIR/reports/$(date +%s)-$$"
+# A hook must never fail the agent because the tool is down.
+exit 0

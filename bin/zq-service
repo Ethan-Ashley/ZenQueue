@@ -1,0 +1,79 @@
+#!/bin/sh
+# Optional: start ZenQueue when you log in, so sessions come back after a reboot
+# without a manual start.
+#   bin/zq-service install   write and load the service
+#   bin/zq-service remove    unload and delete it
+#   bin/zq-service print     show the service file, change nothing
+# macOS: a launchd user agent. Linux: a systemd user service.
+set -e
+root=$(cd "$(dirname "$0")/.." && pwd)
+node=$(command -v node)
+port=${ZQ_PORT:-4500}
+label=local.zenqueue
+
+case "$(uname)" in
+Darwin)
+  file="$HOME/Library/LaunchAgents/$label.plist"
+  # The service gets today's PATH: launchd's own PATH does not find node, tmux, or the agents.
+  content="<?xml version=\"1.0\" encoding=\"UTF-8\"?>
+<!DOCTYPE plist PUBLIC \"-//Apple//DTD PLIST 1.0//EN\" \"http://www.apple.com/DTDs/PropertyList-1.0.dtd\">
+<plist version=\"1.0\"><dict>
+  <key>Label</key><string>$label</string>
+  <key>ProgramArguments</key><array><string>$node</string><string>$root/server/main.ts</string></array>
+  <key>WorkingDirectory</key><string>$HOME</string>
+  <key>EnvironmentVariables</key><dict>
+    <key>PATH</key><string>$PATH</string>
+    <key>ZQ_PORT</key><string>$port</string>
+    <key>SHELL</key><string>$SHELL</string>
+  </dict>
+  <key>RunAtLoad</key><true/>
+  <key>KeepAlive</key><true/>
+  <key>StandardOutPath</key><string>$HOME/.zenqueue/server.log</string>
+  <key>StandardErrorPath</key><string>$HOME/.zenqueue/server.log</string>
+</dict></plist>"
+  load() { launchctl bootstrap "gui/$(id -u)" "$file"; }
+  unload() { launchctl bootout "gui/$(id -u)/$label" 2>/dev/null || true; }
+  ;;
+Linux)
+  file="$HOME/.config/systemd/user/zenqueue.service"
+  content="[Unit]
+Description=ZenQueue
+
+[Service]
+ExecStart=$node $root/server/main.ts
+WorkingDirectory=$HOME
+Environment=PATH=$PATH ZQ_PORT=$port SHELL=$SHELL
+Restart=always
+# tmux must outlive a restart of this service.
+KillMode=process
+
+[Install]
+WantedBy=default.target"
+  load() { systemctl --user daemon-reload && systemctl --user enable --now zenqueue; }
+  unload() { systemctl --user disable --now zenqueue 2>/dev/null || true; }
+  ;;
+*)
+  echo "no service support for $(uname)" >&2
+  exit 1
+  ;;
+esac
+
+case "$1" in
+print) printf '%s\n' "$content" ;;
+install)
+  mkdir -p "$(dirname "$file")" "$HOME/.zenqueue"
+  unload
+  printf '%s\n' "$content" > "$file"
+  load
+  echo "installed: $file"
+  ;;
+remove)
+  unload
+  rm -f "$file"
+  echo "removed: $file"
+  ;;
+*)
+  echo "usage: zq-service install | remove | print" >&2
+  exit 1
+  ;;
+esac

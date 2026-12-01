@@ -1,0 +1,13 @@
+node_modules/
+*.log
+.DS_Store
+data/
+web/dist/
+Architecture.md
+Requirements.md
+spike/
+Options/
+research/
+reviews/
+Open items.md
+.idea/

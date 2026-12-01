@@ -1,0 +1,93 @@
+#!/usr/bin/env node
+// Creates a task in the current session's project (and goal, if set).
+// Usage:
+//   "$ZQ_TASK" --title "..." --description "..." --exit-criteria "..." [--repo /path] [--agent claude|codex] [--goal ID]
+//   echo '{"title":"...","description":"...","exitCriteria":"..."}' | "$ZQ_TASK" -
+
+import { readFileSync } from "node:fs";
+import path from "node:path";
+
+const session = process.env.ZQ_SESSION;
+const secret = process.env.ZQ_REPORT_SECRET;
+const dataDir = process.env.ZQ_DATA_DIR;
+
+if (!session || !secret || !dataDir) {
+  console.error("zq-task: must run inside a ZenQueue terminal");
+  process.exit(1);
+}
+
+const args = process.argv.slice(2);
+let payload;
+
+if (args[0] === "-") {
+  payload = JSON.parse(readFileSync(0, "utf8"));
+} else {
+  const fields = {
+    title: "",
+    description: "",
+    exitCriteria: "",
+    repo: null,
+    agent: undefined,
+    goalId: null,
+  };
+  for (let i = 0; i < args.length; i++) {
+    const flag = args[i];
+    const value = args[i + 1];
+    if (flag === "--title") {
+      fields.title = value ?? "";
+      i++;
+    } else if (flag === "--description") {
+      fields.description = value ?? "";
+      i++;
+    } else if (flag === "--exit-criteria") {
+      fields.exitCriteria = value ?? "";
+      i++;
+    } else if (flag === "--repo") {
+      fields.repo = value || null;
+      i++;
+    } else if (flag === "--agent") {
+      fields.agent = value || "claude";
+      i++;
+    } else if (flag === "--goal") {
+      fields.goalId = value ? Number(value) : null;
+      i++;
+    } else {
+      console.error(`zq-task: unknown option ${flag}`);
+      process.exit(1);
+    }
+  }
+  payload = fields;
+}
+
+if (!payload.title || !String(payload.title).trim()) {
+  console.error("zq-task: --title is required");
+  process.exit(1);
+}
+
+let port;
+try {
+  port = readFileSync(path.join(dataDir, "port"), "utf8").trim();
+} catch {
+  console.error("zq-task: server is not running (missing port file)");
+  process.exit(1);
+}
+
+const res = await fetch(
+  `http://127.0.0.1:${port}/api/session-tasks?session=${encodeURIComponent(session)}`,
+  {
+    method: "POST",
+    headers: {
+      authorization: `Bearer ${secret}`,
+      "content-type": "application/json",
+    },
+    body: JSON.stringify(payload),
+  },
+);
+
+const text = await res.text();
+if (!res.ok) {
+  console.error(`zq-task: failed (${res.status}): ${text}`);
+  process.exit(1);
+}
+const created = JSON.parse(text);
+console.log(`Created task #${created.id}: ${created.title}`);
