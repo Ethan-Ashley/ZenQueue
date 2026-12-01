@@ -27,6 +27,7 @@ export interface AppOptions {
   tmux: Tmux;
   token: string;
   webDir: string;
+  onSettingsChange?: () => void;
 }
 
 const CONTENT_TYPES: Record<string, string> = {
@@ -366,6 +367,7 @@ async function api(
       maxConcurrentTasks,
       maxTasksPerRepo,
       useBundledSkills,
+      preventSleep,
     } = ((await readJson(req)) ?? {}) as Record<string, unknown>;
     const current = store.getSettings();
     const nextConcurrent =
@@ -378,6 +380,8 @@ async function api(
       useBundledSkills === undefined
         ? current.useBundledSkills
         : useBundledSkills;
+    const nextPreventSleep =
+      preventSleep === undefined ? current.preventSleep : preventSleep;
     if (
       typeof defaultAgent !== "string" ||
       !sessions.hasAgent(defaultAgent.trim())
@@ -394,22 +398,31 @@ async function api(
       throw new HttpError(400, "maxTasksPerRepo must be at least 1");
     if (typeof nextUseSkills !== "boolean")
       throw new HttpError(400, "useBundledSkills must be true or false");
+    if (
+      nextPreventSleep !== "off" &&
+      nextPreventSleep !== "working" &&
+      nextPreventSleep !== "always"
+    )
+      throw new HttpError(
+        400,
+        "preventSleep must be 'off', 'working', or 'always'",
+      );
     const info = await stat(defaultFolder.trim()).catch(() => null);
     if (!info?.isDirectory())
       throw new HttpError(
         400,
         `not a folder on this machine: ${defaultFolder.trim()}`,
       );
-    return [
-      200,
-      store.setSettings({
-        defaultAgent: defaultAgent.trim(),
-        defaultFolder: defaultFolder.trim(),
-        maxConcurrentTasks: nextConcurrent as number,
-        maxTasksPerRepo: nextPerRepo as number,
-        useBundledSkills: nextUseSkills,
-      }),
-    ];
+    const saved = store.setSettings({
+      defaultAgent: defaultAgent.trim(),
+      defaultFolder: defaultFolder.trim(),
+      maxConcurrentTasks: nextConcurrent as number,
+      maxTasksPerRepo: nextPerRepo as number,
+      useBundledSkills: nextUseSkills,
+      preventSleep: nextPreventSleep,
+    });
+    options.onSettingsChange?.();
+    return [200, saved];
   }
   if (route === "GET /api/agents") return [200, sessions.agents()];
   if (route === "GET /api/projects") return [200, store.listProjects()];

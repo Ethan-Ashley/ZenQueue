@@ -7,6 +7,7 @@ import type {
   Goal,
   NewGoal,
   NewProject,
+  PreventSleepMode,
   Project,
   SessionStatus,
   Task,
@@ -202,12 +203,16 @@ export class Store {
       const n = Number(map.get(key));
       return Number.isInteger(n) && n >= 1 ? n : fallback;
     };
+    const rawSleep = map.get("preventSleep");
+    const preventSleep: PreventSleepMode =
+      rawSleep === "working" || rawSleep === "always" ? rawSleep : "off";
     return {
       defaultAgent: map.get("defaultAgent") ?? "claude",
       defaultFolder: map.get("defaultFolder") ?? os.homedir(),
       maxConcurrentTasks: positiveInt("maxConcurrentTasks", 3),
       maxTasksPerRepo: positiveInt("maxTasksPerRepo", 1),
       useBundledSkills: map.get("useBundledSkills") !== "false",
+      preventSleep,
     };
   }
 
@@ -222,6 +227,7 @@ export class Store {
       upsert.run("maxConcurrentTasks", String(input.maxConcurrentTasks));
       upsert.run("maxTasksPerRepo", String(input.maxTasksPerRepo));
       upsert.run("useBundledSkills", input.useBundledSkills ? "true" : "false");
+      upsert.run("preventSleep", input.preventSleep);
     });
     return this.getSettings();
   }

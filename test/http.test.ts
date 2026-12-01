@@ -216,6 +216,7 @@ test("settings can be read, validated, and saved", async () => {
     maxConcurrentTasks: 4,
     maxTasksPerRepo: 2,
     useBundledSkills: false,
+    preventSleep: "always",
   });
   assert.equal(saved.status, 200);
   assert.deepEqual(JSON.parse(saved.body), {
@@ -224,6 +225,7 @@ test("settings can be read, validated, and saved", async () => {
     maxConcurrentTasks: 4,
     maxTasksPerRepo: 2,
     useBundledSkills: false,
+    preventSleep: "always",
   });
   assert.equal(
     (
@@ -241,6 +243,16 @@ test("settings can be read, validated, and saved", async () => {
         defaultAgent: "codex",
         defaultFolder: webDir,
         useBundledSkills: "yes",
+      })
+    ).status,
+    400,
+  );
+  assert.equal(
+    (
+      await call("PUT", "/api/settings", json, {
+        defaultAgent: "codex",
+        defaultFolder: webDir,
+        preventSleep: "sometimes",
       })
     ).status,
     400,
